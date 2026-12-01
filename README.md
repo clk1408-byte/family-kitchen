@@ -27,7 +27,7 @@ Recipes, the weekly meal plan and one shared shopping list for the family, with 
 3. **Matching the same product across chains** (`js/deals-core.js`):
    - Flipp's search finds the item in every chain's flyer, whatever each chain calls it.
    - The job searches synonyms too: yogurt/yoghurt, green onion/scallion, white fish/cod/haddock…
-   - It keeps only food items from your chosen stores that are still valid and whose name contains every key word of your item, plural-insensitive.
+   - It keeps only food items from your chosen stores that are still valid and whose name contains every key word of your item, plural-insensitive. Prepared or different products (rangoon, shrimp ring, smoked, marinated, hard boiled…) are skipped unless your item names them.
    - Every price becomes a **unit price**. It uses $/lb for loose items, $/100 g for packages (from "650 g" or "1.2 kg" in the name) and per item for packs ("12 pack"). Multi-buys ("2 for $5") are divided out.
    - Matches are sorted by unit price within the same kind of unit, so a $9.90/kg deal correctly beats $4.88/lb.
 

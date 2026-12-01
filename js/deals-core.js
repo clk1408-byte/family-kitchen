@@ -66,6 +66,21 @@ const FILLER = new Set(['fresh', 'large', 'small', 'medium', 'chopped', 'diced',
   'boneless', 'skinless', 'organic', 'whole', 'of', 'and', 'the', 'for', 'or', 'pack', 'bag', 'can', 'box', 'jar',
   'baby', 'lean', 'extra', 'thick', 'firm', 'plain', 'cooked', 'raw', 'canned']);
 
+// Words that turn a product into a different one (prepared, processed or a different form).
+// A flyer item with one of these is skipped unless your item says it too: "salmon" won't match
+// "salmon & lobster rangoon" or "smoked salmon", but "smoked salmon" still matches itself.
+const OTHER_PRODUCT = ['rangoon', 'ring', 'nugget', 'burger', 'patty', 'patties', 'sausage', 'dumpling', 'pie', 'soup',
+  'sauce', 'seasoning', 'treat', 'chip', 'flavour', 'flavor', 'smoked', 'cooked', 'breaded', 'prepared', 'griller',
+  'marinated', 'kebab', 'skewer', 'dip', 'kit', 'boiled', 'egg white', 'substitute', 'broth', 'stock', 'jerky',
+  'cracker', 'bar', 'cereal', 'candy', 'chocolate', 'juice', 'drink', 'baby food', 'pet', 'dog', 'cat', 'shampoo', 'lotion',
+  'popsicle', 'ice cream', 'pizza', 'wrap', 'sandwich', 'meal', 'bowl', 'entree', 'frozen dinner', 'stuffed', 'pudding'];
+function isOtherProduct(name, term) {
+  const n = ' ' + normTerm(name).split(' ').map(stem).join(' ') + ' ';
+  const t = ' ' + normTerm(term).split(' ').map(stem).join(' ') + ' ';
+  // Bilingual flyers repeat the name in French; only the English half matters here.
+  return OTHER_PRODUCT.some(w => { const sw = ' ' + w.split(' ').map(stem).join(' ') + ' '; return n.includes(sw) && !t.includes(sw); });
+}
+
 // Flipp's top-level categories that count as groceries.
 const FOOD_L1 = new Set(['Food, Beverages & Tobacco']);
 
@@ -99,8 +114,18 @@ const G_PER = { g: 1, kg: 1000, lb: 453.6, oz: 28.35 };
 const ML_PER = { ml: 1, l: 1000 };
 
 // Returns { kind: 'kg'|'L'|'ea', value } or null.
+// The flyer's unit text, e.g. "lb", "LB", "/lb - 19,82$/kg", "lb $13.23/kg", "EACH", "ea.", "or $2.29 EA." -> lb | kg | 100g | ea | ''
+export function baseUnit(unit) {
+  const t = String(unit || '').toLowerCase().replace(/^[\s/]+/, '');
+  if (/^lbs?\b/.test(t)) return 'lb';
+  if (/^kg\b/.test(t)) return 'kg';
+  if (/^100\s*g\b/.test(t)) return '100g';
+  if (/^(ea|each)\b/.test(t)) return 'ea';
+  return '';
+}
+
 export function unitPrice(price, unit, name, story = '') {
-  const u = String(unit || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const u = baseUnit(unit);
   if (u === 'lb') return { kind: 'kg', value: price * 1000 / G_PER.lb };
   if (u === 'kg') return { kind: 'kg', value: price };
   if (u === '100g') return { kind: 'kg', value: price * 10 };
@@ -124,7 +149,7 @@ export function unitPrice(price, unit, name, story = '') {
 
 export function fmtUnitPrice(up) {
   if (!up) return '';
-  if (up.kind === 'kg' && up.pkg) return `$${(up.value / 10).toFixed(2)}/100 g`;
+  if (up.kind === 'kg' && (up.show === '100g' || (up.pkg && up.show !== 'lb'))) return `$${(up.value / 10).toFixed(2)}/100 g`;
   if (up.kind === 'kg') return `$${(up.value * G_PER.lb / 1000).toFixed(2)}/lb`;
   if (up.kind === 'L') return `$${up.value.toFixed(2)}/L`;
   return `$${up.value.toFixed(2)} each`;
@@ -145,6 +170,7 @@ export function pickDeals(jsons, term, stores, max = 5) {
     if (it.valid_to && Date.parse(it.valid_to) < now) continue;
     const nt = nameTokens(it.name);
     if (!variants.some(toks => toks.every(t => nt.has(t)))) continue;
+    if (isOtherProduct(it.name, term)) continue;
     const key = it.merchant_name + '|' + normTerm(it.name) + '|' + it.current_price;
     if (seen.has(key)) continue; seen.add(key);
 
@@ -152,7 +178,7 @@ export function pickDeals(jsons, term, stores, max = 5) {
     let price = it.current_price;
     const multi = String(it.pre_price_text || '').match(/(\d+)\s*(\/|for)/i);
     if (multi && +multi[1] > 1) price = price / +multi[1];
-    const unit = String(it.post_price_text || '').replace(/^\//, '').trim();
+    const unit = baseUnit(it.post_price_text) || String(it.post_price_text || '').replace(/^\//, '').trim();
     const up = unitPrice(price, unit, it.name, it.sale_story);
 
     out.push({
@@ -172,6 +198,9 @@ export function pickDeals(jsons, term, stores, max = 5) {
     if (ka !== kb) return ka - kb;
     return (a.up?.value ?? a.price) - (b.up?.value ?? b.price);
   });
+  // One weight unit per item: $/lb if anything is sold loose by weight (meat, produce), else $/100 g (packages).
+  const show = out.some(d => d.up?.kind === 'kg' && !d.up.pkg) ? 'lb' : '100g';
+  out.forEach(d => { if (d.up?.kind === 'kg') d.up.show = show; });
   return out.slice(0, max);
 }
 

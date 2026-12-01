@@ -7,7 +7,7 @@ import {
   AISLES, guessAisle, aggregate,
 } from './util.js';
 
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.0.2';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const view = $('#view');
