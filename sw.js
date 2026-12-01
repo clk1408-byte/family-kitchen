@@ -1,9 +1,9 @@
 // Offline support: the app opens instantly from the phone, with or without signal.
 // App files answer from the cache and refresh in the background for next launch.
 // GitHub (your data) and Flipp (prices) always go to the network.
-const V = 'fk-2.0.0';
+const V = 'fk-2.0.1';
 const SHELL = ['./', './index.html', './css/styles.css', './js/app.js', './js/sync.js', './js/util.js', './js/deals-core.js',
-  './js/library.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
+  './js/library.js', './manifest.webmanifest', './icons/favicon-32.png', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

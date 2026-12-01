@@ -7,7 +7,7 @@ import {
   AISLES, guessAisle, aggregate,
 } from './util.js';
 
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const view = $('#view');
@@ -157,7 +157,7 @@ function drawSync() {
   el.title = { ok: 'Synced', busy: 'Syncing…', wait: repo.status.msg, offline: 'Offline: changes will sync later', err: repo.status.msg, demo: 'Demo mode', idle: '' }[st] || '';
 }
 
-const LOGO = `<svg class="logo" viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="24" fill="#2f5d50"/><path d="M28 40h40l-4 30a6 6 0 0 1-6 5H38a6 6 0 0 1-6-5z" fill="#f7f4ee"/><path d="M38 34c0-6 4-10 10-10s10 4 10 10" fill="none" stroke="#d9622b" stroke-width="5" stroke-linecap="round"/><path d="M40 52h16M42 62h12" stroke="#2f5d50" stroke-width="4" stroke-linecap="round"/></svg>`;
+const LOGO = `<img class="logo" src="icons/icon-192.png" alt="" style="border-radius:22%;box-shadow:0 4px 14px rgba(0,0,0,.25)">`;
 
 /* ================================================================== */
 /* RECIPES                                                             */
