@@ -7,7 +7,7 @@ import {
   AISLES, guessAisle, aggregate,
 } from './util.js';
 
-const APP_VERSION = '2.0.2';
+const APP_VERSION = '2.0.3';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const view = $('#view');
@@ -197,12 +197,10 @@ function updateRecipes() {
     return !q || normTerm(r.title + ' ' + (r.tags || []).join(' ') + ' ' + r.ingredients.map(i => i.name).join(' ')).includes(q);
   }).sort((a, b) => (+favs.has(b.id) - +favs.has(a.id)) || (+!!b.own - +!!a.own) || a.title.localeCompare(b.title));
   $('#recipeBody').innerHTML = list.length ? `<div class="recipe-grid">${list.map(r => {
-    const sale = recipeSale(r);
     return `<button class="recipe-card" data-id="${esc(r.id)}">
       <h3>${favs.has(r.id) ? '<span class="fav">★</span> ' : ''}${esc(r.title)}</h3>
       <span class="meta">${[cap(mealOf(r)), r.prepMins ? r.prepMins + ' min' : '', r.own ? 'our recipe' : ''].filter(Boolean).join(' · ')}</span>
       <span>${(r.tags || []).slice(0, 3).map(t => `<span class="tag">${esc(t)}</span>`).join(' ')}</span>
-      ${sale ? `<span class="sale-badge">On sale: ${esc(sale.label)}</span>` : ''}
     </button>`; }).join('')}</div>` : `<div class="empty">No recipes match.</div>`;
   $$('.recipe-card').forEach(c => c.onclick = () => showRecipe(c.dataset.id));
 }
@@ -228,7 +226,7 @@ function showRecipe(id) {
       ${isAdmin() ? `<button class="btn ghost sm" id="rFav">${fav ? '★ Favourite' : '☆ Favourite'}</button>` : ''}
     </div>
     <div class="section-title">Ingredients${scale > 1 ? ` <span class="small" style="text-transform:none;letter-spacing:0">· the shopping list scales these ×${fmtQty(scale)} for ${hh().cookingFor} people</span>` : ''}</div>
-    <ul class="ing-list">${r.ingredients.map(i => { const d = dealsFor(i.name)[0]; return `<li>${esc(fmtIngredient(i))}${d ? ` <span class="sale-inline">${esc(formatDeal(d))} ${esc(d.store)}</span>` : ''}</li>`; }).join('')}</ul>
+    <ul class="ing-list">${r.ingredients.map(i => `<li>${esc(fmtIngredient(i))}</li>`).join('')}</ul>
     ${(r.steps || []).length ? `<div class="section-title">Steps</div><ol class="steps">${r.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
     ${r.notes ? `<div class="section-title">Notes</div><p>${esc(r.notes)}</p>` : ''}
     ${/^https:\/\//.test(r.source || '') ? `<p><a href="${esc(r.source)}" target="_blank" rel="noopener">Original recipe ↗</a></p>` : ''}
@@ -569,12 +567,10 @@ function plannerStep2() {
         <button class="kit-art meal-${m.toLowerCase()}" data-pick="${esc(r.id)}" aria-label="Pick ${esc(r.title)}">
           <span class="kit-emoji">${iconFor(r)}</span>
           <span class="kit-check">${picked.has(r.id) ? '✓' : '+'}</span>
-          ${sale && !sale.weak ? '<span class="kit-flag">ON SALE</span>' : ''}
         </button>
         <div class="kit-info">
           <button class="kit-title" data-pick="${esc(r.id)}">${esc(r.title)}</button>
           <div class="small muted">${[r.prepMins ? r.prepMins + ' min' : '', r.own ? 'our recipe' : '', (r.tags || [])[0]].filter(Boolean).map(esc).join(' · ')}</div>
-          ${sale ? `<div class="sale-line">${esc(sale.label)}</div>` : ''}
           ${last ? `<div class="small muted">Had it ${Math.max(1, Math.round((Date.now() - last) / 864e5))} days ago</div>` : ''}
           <button class="btn ghost sm kit-more" data-info="${esc(r.id)}">Recipe</button>
         </div>
