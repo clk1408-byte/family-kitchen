@@ -8,7 +8,7 @@ Recipes, the weekly meal plan and one shared shopping list for the family, with 
 
 ## Tabs
 - **Recipes:** the family's own recipes plus the library. Search, filter by meal or tag, and mark favourites. You can copy any library recipe into your own recipes and edit it.
-- **Meal Plan:** the week from Monday to Sunday. **Plan my week** works like a meal kit: tick the days you're home and choose Breakfast, Lunch and/or Dinner. You then pick from suggested cards, and **↻ Refresh** swaps the ones you didn't pick. Review the week, save, and the shopping list is built.
+- **Meal Plan:** one day at a time, with big meal cards. Swipe left or right (or use ‹ ›) to change days, or tap a day in the week strip; dots show how many meals each day has. Tap a meal to open the recipe, ⇄ to change it. **Plan my week** works like a meal kit: tick the days you're home and choose Breakfast, Lunch and/or Dinner. You then pick from suggested cards, and **↻ Refresh** swaps the ones you didn't pick. Review the week, save, and the shopping list is built.
   - Suggestions favour favourites, your own recipes and meals whose main ingredient is on sale. They push down anything you ate in the last 2–4 weeks and vary the main ingredient.
   - Pick fewer meals than there are days and they repeat. The list then buys the right number of batches: servings needed ÷ servings per recipe.
 - **Shopping:** one live list, sorted **by aisle** or **by store**, where "by store" shows where each item is cheapest this week. It shows who added each item. Duplicates are merged (egg + eggs), and repeated recipes are counted by servings.

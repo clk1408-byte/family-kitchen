@@ -7,7 +7,7 @@ import {
   AISLES, guessAisle, aggregate,
 } from './util.js';
 
-const APP_VERSION = '2.0.3';
+const APP_VERSION = '2.1.0';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const view = $('#view');
@@ -294,60 +294,98 @@ const dealLabel = d => `${d.up ? fmtUnitPrice(d.up) : formatDeal(d)} at ${d.stor
 /* MEAL PLAN                                                           */
 /* ================================================================== */
 function mountPlan() {
+  if (!S.day) S.day = isoDate(new Date());
   view.innerHTML = `<div id="tabRoot">
     ${isAdmin() ? `<button class="plan-cta" id="openPlanner">
         <span class="plan-cta-icon">✨</span>
         <span class="grow"><b>Plan my week</b><br><span class="small">Pick the days you’re home, then choose from suggested meals</span></span>
         <span aria-hidden="true">›</span></button>` : ''}
-    <div class="week-nav" style="margin-top:12px">
-      <button class="btn sm" id="wPrev" aria-label="Previous week">‹</button>
-      <h2 id="wLabel"></h2>
-      <button class="btn sm" id="wNext" aria-label="Next week">›</button>
+    <div class="day-nav">
+      <button class="icon-btn big" id="dPrev" aria-label="Previous day">‹</button>
+      <div class="grow day-title"><h2 id="dLabel"></h2><div class="small muted" id="dSub"></div></div>
+      <button class="icon-btn big" id="dNext" aria-label="Next day">›</button>
     </div>
-    <div class="row spread" style="margin-top:8px">
-      <button class="btn ghost sm" id="wToday">This week</button>
-      ${isAdmin() ? `<button class="btn sm" id="wToList">Add week to shopping list</button>` : ''}
-    </div>
-    <div id="planBody"></div></div>`;
-  const move = n => { S.weekId = n === 0 ? isoDate(mondayOf()) : shiftWeek(S.weekId, n); updatePlan(); };
-  $('#wPrev').onclick = () => move(-1);
-  $('#wNext').onclick = () => move(1);
-  $('#wToday').onclick = () => move(0);
-  $('#wToList')?.addEventListener('click', () => addWeekToList(S.weekId));
+    <div class="week-strip" id="weekStrip"></div>
+    <div id="planBody" class="day-view"></div>
+    <div id="planFoot"></div></div>`;
+  $('#dPrev').onclick = () => moveDay(-1);
+  $('#dNext').onclick = () => moveDay(1);
   $('#openPlanner')?.addEventListener('click', () => go('planner'));
+  // Swipe left/right on the day to move between days.
+  const body = $('#planBody');
+  let sx = 0, sy = 0, t0 = 0;
+  body.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; t0 = Date.now(); }, { passive: true });
+  body.addEventListener('touchend', e => {
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - t0 < 800) { body.dataset.swiped = '1'; moveDay(dx < 0 ? 1 : -1); setTimeout(() => delete body.dataset.swiped, 350); }
+  }, { passive: true });
+}
+
+function moveDay(n, to) {
+  const d = to ? new Date(to + 'T12:00') : new Date(S.day + 'T12:00');
+  if (!to) d.setDate(d.getDate() + n);
+  S.day = isoDate(d);
+  S.weekId = isoDate(mondayOf(d));
+  S.slideDir = n > 0 ? 'left' : n < 0 ? 'right' : '';
+  updatePlan();
 }
 
 function updatePlan() {
   if (!$('#planBody')) return;
-  $('#wLabel').textContent = weekLabel(S.weekId);
+  if (!S.day) S.day = isoDate(new Date());
+  S.weekId = isoDate(mondayOf(new Date(S.day + 'T12:00')));
   const today = isoDate(new Date());
+  const d = new Date(S.day + 'T12:00');
   const plan = planOf(S.weekId), slots = plan.slots || {};
   const admin = isAdmin();
-  $('#planBody').innerHTML = weekDays(S.weekId).map(d => {
-    const ds = isoDate(d);
-    const away = (plan.away || []).includes(ds);
-    return `<section class="day ${ds === today ? 'today' : ''} ${away ? 'away' : ''}">
-      <div class="day-head">${d.toLocaleDateString('en-CA', { weekday: 'long' })} <small>${d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}${ds === today ? ' · today' : ''}${away ? ' · away' : ''}</small></div>
-      ${slotsOf().map(sl => {
-        const v = slots[`${ds}|${sl}`];
-        const r = v?.recipeId && recipeById(v.recipeId);
-        const label = r ? r.title : (v?.text || '');
-        const clickable = admin || r;
-        const tag = clickable ? 'button' : 'div';
-        return `<${tag} class="slot" data-key="${esc(ds + '|' + sl)}">
-          <span class="slot-name">${esc(sl)}</span>
-          <span class="slot-val ${label ? '' : 'is-empty'}">${label ? esc(label) : (admin ? 'Tap to plan' : '—')}</span>
-          ${r ? '<span class="muted">›</span>' : ''}</${tag}>`;
-      }).join('')}
-    </section>`;
-  }).join('') + (plan.note || admin ? `<div class="card" style="margin-top:10px">
+  const away = (plan.away || []).includes(S.day);
+  const rel = { [today]: 'Today' };
+  { const y = new Date(); y.setDate(y.getDate() - 1); rel[isoDate(y)] = 'Yesterday'; const t = new Date(); t.setDate(t.getDate() + 1); rel[isoDate(t)] = 'Tomorrow'; }
+  $('#dLabel').textContent = rel[S.day] || d.toLocaleDateString('en-CA', { weekday: 'long' });
+  $('#dSub').textContent = (rel[S.day] ? d.toLocaleDateString('en-CA', { weekday: 'long' }) + ', ' : '') + d.toLocaleDateString('en-CA', { month: 'long', day: 'numeric' }) + (away ? ' · away' : '');
+
+  // Week strip: tap a day to jump; a dot per planned meal.
+  $('#weekStrip').innerHTML = weekDays(S.weekId).map(wd => {
+    const ds = isoDate(wd);
+    const n = slotsOf().filter(sl => slots[`${ds}|${sl}`]).length;
+    return `<button class="ws-day ${ds === S.day ? 'on' : ''} ${ds === today ? 'today' : ''}" data-d="${ds}">
+      <b>${wd.toLocaleDateString('en-CA', { weekday: 'narrow' })}</b><span>${wd.getDate()}</span>
+      <i>${'•'.repeat(Math.min(n, 4)) || '&nbsp;'}</i></button>`;
+  }).join('');
+  $$('#weekStrip .ws-day').forEach(b => b.onclick = () => { const to = b.dataset.d; moveDay(to > S.day ? 1 : to < S.day ? -1 : 0, to); });
+
+  const body = $('#planBody');
+  body.innerHTML = slotsOf().map(sl => {
+    const key = `${S.day}|${sl}`;
+    const v = slots[key];
+    const r = v?.recipeId && recipeById(v.recipeId);
+    const label = r ? r.title : (v?.text || '');
+    const meta = r ? [r.prepMins ? r.prepMins + ' min' : '', r.servings ? 'serves ' + r.servings : '', (r.tags || []).filter(t => t !== 'JM Nutrition')[0] || ''].filter(Boolean).join(' · ') : '';
+    if (!label) return admin
+      ? `<button class="meal-card empty" data-key="${esc(key)}"><span class="meal-slot">${esc(sl)}</span><span class="meal-add">＋ Add ${esc(sl.toLowerCase())}</span></button>`
+      : `<div class="meal-card empty"><span class="meal-slot">${esc(sl)}</span><span class="meal-add muted">Nothing planned</span></div>`;
+    return `<div class="meal-card">
+      <button class="meal-main" data-key="${esc(key)}" ${r ? `data-recipe="${esc(r.id)}"` : ''}>
+        <span class="meal-slot">${esc(sl)}</span>
+        <span class="meal-title">${esc(label)}</span>
+        ${meta ? `<span class="meal-meta">${esc(meta)}</span>` : ''}
+      </button>
+      ${admin ? `<button class="meal-change" data-key="${esc(key)}" aria-label="Change ${esc(sl)}">⇄</button>` : ''}
+    </div>`;
+  }).join('');
+  if (S.slideDir) { body.classList.remove('slide-left', 'slide-right'); void body.offsetWidth; body.classList.add('slide-' + S.slideDir); S.slideDir = ''; }
+  const swiped = () => body.dataset.swiped;
+  $$('#planBody .meal-main').forEach(b => b.onclick = () => { if (swiped()) return; b.dataset.recipe ? showRecipe(b.dataset.recipe) : admin && editSlot(b.dataset.key); });
+  $$('#planBody .meal-card.empty[data-key], #planBody .meal-change').forEach(b => b.onclick = () => { if (!swiped()) editSlot(b.dataset.key); });
+
+  $('#planFoot').innerHTML = `<div class="row spread" style="margin-top:14px">
+      ${S.day !== today ? `<button class="btn ghost sm" id="dToday">Back to today</button>` : '<span></span>'}
+      ${admin ? `<button class="btn sm" id="wToList">Add week to shopping list</button>` : ''}
+    </div>` + (plan.note || admin ? `<div class="card" style="margin-top:10px">
       <div class="section-title" style="margin-top:0">Notes for the week</div>
       ${admin ? `<textarea id="planNote" placeholder="Long run Saturday: pasta Friday night." style="min-height:60px">${esc(plan.note || '')}</textarea>` : `<p>${esc(plan.note)}</p>`}</div>` : '');
-  $$('#planBody button.slot').forEach(b => b.onclick = () => {
-    const v = slots[b.dataset.key];
-    if (!admin && v?.recipeId) return showRecipe(v.recipeId);
-    editSlot(b.dataset.key);
-  });
+  $('#dToday')?.addEventListener('click', () => moveDay(S.day < today ? 1 : -1, today));
+  $('#wToList')?.addEventListener('click', () => addWeekToList(S.weekId));
   const note = $('#planNote');
   if (note) note.onchange = () => savePlan(S.weekId, { ...planOf(S.weekId), note: note.value.trim() });
 }
@@ -395,7 +433,7 @@ function pickPlanSlot(recipe) {
   const days = weekDays(S.weekId);
   const m = cap(mealOf(recipe));
   openSheet(`<div class="sheet-head"><h2>Add “${esc(recipe.title)}”</h2>${closeBtn()}</div>
-    <p class="small muted">Week of ${esc(weekLabel(S.weekId))} (change the week in the Meal Plan tab)</p>
+    <p class="small muted">Week of ${esc(weekLabel(S.weekId))} (change the day in the Meal Plan tab)</p>
     <div class="row wrap">
       <label class="field grow">Day<select id="pDay">${days.map(d => `<option value="${isoDate(d)}">${d.toLocaleDateString('en-CA', { weekday: 'long', month: 'short', day: 'numeric' })}</option>`).join('')}</select></label>
       <label class="field grow">Meal<select id="pSlot">${slotsOf().map(s => `<option ${s === m || (m === 'Snack' && s === 'Snacks') ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
@@ -643,6 +681,7 @@ function plannerStep3() {
     savePlan(P.week, { ...p, slots, away });
     const week = P.week, addList = P.addToList;
     P = null; S.weekId = week;
+    { const t = isoDate(new Date()); S.day = allDays.includes(t) ? t : allDays[0]; }
     if (addList) addWeekToList(week, true);
     go('plan');
     toast(addList ? 'Plan saved and shopping list updated' : 'Plan saved');
